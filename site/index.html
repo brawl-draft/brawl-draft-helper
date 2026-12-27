@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Драфт-помічник Brawl Stars</title>
+<meta name="claude:search" content="Помічник для вибору бійців у ранговому режимі Brawl Stars. Користувач обирає ранг і карту, вносить бани та піки обох команд, а сторінка радить, кого банити й кого брати, з поясненням за статистикою боїв. Синє поле своєї команди проти червоного поля суперника, список порад і таблиця портретів. Також: draft helper, counter picker, ranked draft tool.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231257e0'/%3E%3Cpath d='M20 0h4a8 8 0 0 1 8 8v16a8 8 0 0 1-8 8H12z' fill='%23cf1b2b'/%3E%3Cpath d='M18 5 9 18h6l-2 9 10-14h-6z' fill='%23ffd426'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#17141c);--ink:light-dark(#17141c,#f6f3fa);--soft:light-dark(#5d5868,#b3acc0);
+  --panel:light-dark(#f2f0f5,#24202c);--line:light-dark(#dcd8e3,#3a3445);
+  --us:#1257e0;--them:#cf1b2b;--mid:#17141c;--go:#ffd426;
+  --plus:light-dark(#0a7a3c,#5fdc95);--minus:light-dark(#c01525,#ff8b92)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.wrap{max-width:1240px;margin:auto;padding-inline:20px}
+h1{font-size:24px;font-weight:900;line-height:1.1;margin:0}
+h2{font-size:22px;font-weight:900;line-height:1.15;margin:0}
+
+.top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding-block:14px}
+.top h1{margin-right:auto}
+.seg{display:inline-flex;background:var(--panel);border-radius:10px;padding:3px}
+.seg button{min-height:38px;padding:0 13px;border-radius:8px;font-weight:500;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:disabled{opacity:.4}
+.plain{min-height:44px;padding:0 14px;border-radius:10px;background:var(--panel);font-weight:500}
+.plain:disabled{opacity:.4}
+.note{color:var(--soft);font-size:14px;margin:0 0 12px;max-width:80ch}
+.note:empty{display:none}
+.old{color:var(--minus);font-weight:500}
+
+.maps{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;padding-bottom:16px}
+.maps h3{font-size:14px;font-weight:700;margin:0 0 6px}
+.maps button{display:block;width:100%;text-align:left;min-height:36px;padding:4px 10px;margin-bottom:4px;border-radius:8px;background:var(--panel);font-size:14px;line-height:1.2}
+.maps button:hover{background:var(--line)}
+.maps button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.now{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-bottom:14px}.push{margin-left:auto}
+.now b{font-size:20px;font-weight:900}
+
+.board{display:grid;grid-template-columns:1fr minmax(210px,250px) 1fr;color:#fff;background:linear-gradient(90deg,var(--us) 50%,var(--them) 50%)}
+.team{padding:16px 20px 18px;max-width:495px;width:100%}
+.team.A{background:var(--us);justify-self:end}.team.E{background:var(--them)}
+.team h2{font-size:18px;margin-bottom:10px;display:flex;justify-content:space-between;gap:8px}
+.team h2 span{font-weight:500;font-size:14px;align-self:center}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.slot{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:14px;background:#0003;overflow:hidden;font-weight:700;color:#fff}
+.slot img{width:100%;height:100%;object-fit:cover;display:block}
+.slot i{position:absolute;left:6px;top:4px;font:700 14px Rubik,sans-serif;background:#000a;border-radius:6px;padding:1px 7px}
+.slot em{position:absolute;inset:auto 0 0;background:#000b;font:500 13px/1.2 Rubik,sans-serif;padding:4px;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.slot.on{box-shadow:0 0 0 4px var(--go)}
+.slot b{font-size:26px}
+.mid{background:var(--mid);padding:14px 14px 16px;text-align:center;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.mid strong{font-size:19px;font-weight:900;line-height:1.15}
+.bans{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.bans .slot{border-radius:8px;background:#fff2}
+.bans .slot img{filter:grayscale(1) brightness(.75)}
+.bans .slot::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,#0000 46%,var(--them) 46% 54%,#0000 54%)}
+.bans .slot:not(.full)::after{display:none}
+.bans .slot.on{box-shadow:0 0 0 3px var(--go)}
+.say{font-size:14px;margin-top:6px}
+.go{background:var(--go);color:#17141c;font-weight:700;border-radius:10px;min-height:44px;padding:0 14px}
+.edge{height:12px;border-radius:6px;overflow:hidden;background:var(--them);display:flex}
+.edge span{background:#4d88ff}
+
+.work{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:28px;padding-block:22px 34px;align-items:start}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:10px}
+.head span{color:var(--soft);font-size:14px}
+.rec{display:grid;grid-template-columns:minmax(0,1fr) 40px;align-items:center;border-bottom:1px solid var(--line)}
+.rec>button:first-child{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;padding:9px 6px;border-radius:10px;width:100%}
+.rec>button:first-child:not(:disabled):hover{background:var(--panel)}
+.face{width:56px;height:56px;border-radius:12px;object-fit:cover;display:grid;place-items:center;background:var(--panel);font-weight:900;font-size:22px}
+.rec h3{margin:0;font-size:17px;font-weight:700;line-height:1.2}
+.rec h3 small{font-weight:400;color:var(--soft);font-size:14px;margin-left:4px}
+.rec p{margin:2px 0 0;font-size:14px;line-height:1.35}
+.big{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums;text-align:right;line-height:1}
+.big small{display:block;font-size:13px;font-weight:400;color:var(--soft);margin-top:4px}
+.first .face{width:84px;height:84px}.first>button:first-child{grid-template-columns:84px minmax(0,1fr) auto}
+.first h3{font-size:22px;font-weight:900}.first .big{font-size:32px}
+.p{color:var(--plus)}.m{color:var(--minus)}
+.star{width:40px;height:44px;display:grid;place-items:center;color:var(--soft)}
+.star svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.star[aria-pressed=true]{color:light-dark(#b37a00,#ffd426)}.star[aria-pressed=true] svg{fill:currentColor}
+.more{margin-top:12px}
+.sets{margin-top:22px}.sets h2{font-size:18px;margin-bottom:8px}
+.set{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px;width:100%;text-align:left}
+.set .face{width:40px;height:40px;border-radius:9px;font-size:16px}
+.set span{flex:1}.set b{font-size:17px;font-variant-numeric:tabular-nums}
+
+.find{display:flex;gap:8px;margin-bottom:10px}
+.find input{flex:1;min-height:46px;border-radius:12px;border:2px solid var(--line);background:var(--bg);padding:0 14px;font-size:17px}
+.find input:focus{border-color:var(--ink);outline:0}
+.find select{min-height:46px;border-radius:12px;border:2px solid var(--line);background:var(--bg);padding:0 8px}
+.cls{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.cls button{min-height:34px;padding:0 9px;border-radius:17px;background:var(--panel);font-size:14px}
+.cls button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px 6px}
+.cell{text-align:center;font-size:13px;line-height:1.15;border-radius:12px;position:relative}
+.cell .face{width:100%;height:auto;aspect-ratio:1;border-radius:12px;margin-bottom:3px}
+.cell span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell:not(:disabled):hover .face,.cell.hit .face{box-shadow:0 0 0 3px var(--go)}
+.cell:disabled{opacity:.32}.cell:disabled .face{filter:grayscale(1)}
+.cell.hide{opacity:.55}
+.empty{color:var(--soft)}
+
+footer{background:var(--panel);font-size:14px}
+footer .wrap{padding-block:22px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+footer h3{margin:0 0 4px;font-size:15px}footer p{margin:0 0 6px}footer a{color:inherit}
+kbd{font:500 13px Rubik,sans-serif;background:var(--bg);border-radius:5px;padding:1px 6px}
+
+@media(max-width:1000px){.maps{grid-template-columns:repeat(3,1fr)}footer .wrap{grid-template-columns:1fr}
+  .board{grid-template-columns:1fr 1fr}.mid{grid-column:1/-1;order:-1}.team{max-width:none;padding:14px 16px}
+  .slot em{font-size:13px;padding:3px 2px}}
+@media(max-width:860px){.work{grid-template-columns:minmax(0,1fr)}[data-side=E] .work>:last-child{order:-1}}
+@media(max-width:560px){.maps{grid-template-columns:repeat(2,1fr)}.team{padding:12px 10px}.slots{gap:6px}.team h2{font-size:16px}.team h2 span{display:none}
+  .slot i{left:3px;top:2px;padding:0 5px}.first .face{width:60px;height:60px}.first>button:first-child{grid-template-columns:60px minmax(0,1fr) auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Драфт-помічник</h1>
+    <div class="seg" id="rank" role="group" aria-label="Ранг"></div>
+    <div class="seg" id="first" role="group" aria-label="Хто обирає першим"></div>
+    <div class="seg" id="team" role="group" aria-label="З ким граєш"></div>
+  </header>
+  <p class="note" id="note"></p>
+  <div class="now"><b id="mapname"></b><span id="mapmode"></span><button class="plain" id="remap"></button>
+    <button class="plain push" id="undo">Скасувати</button><button class="plain" id="reset">Новий драфт</button></div>
+  <section id="maps" aria-label="Карта"></section>
+</div>
+<section class="board" aria-label="Драфт">
+  <div class="team A"><h2>Ми<span id="orderA"></span></h2><div class="slots" id="slotsA"></div></div>
+  <div class="mid" id="mid"></div>
+  <div class="team E"><h2>Вони<span id="orderE"></span></h2><div class="slots" id="slotsE"></div></div>
+</section>
+<main class="wrap work">
+  <section id="recs" aria-live="polite"></section>
+  <section aria-label="Усі бійці">
+    <div class="head"><h2 id="target"></h2></div>
+    <div class="find">
+      <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Ім'я бійця, Enter — додати" aria-label="Пошук бійця">
+      <select id="sort" aria-label="Порядок"><option value="az">За абеткою</option><option value="top">За силою на карті</option></select>
+    </div>
+    <div class="cls" id="cls"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+</main>
+<footer><div class="wrap">
+  <div><h3>Що означають числа</h3><p>Число праворуч показує, на скільки приблизно відсоткових пунктів пік змінює шанс на перемогу: сила бійця на цій карті, матчапи проти вже взятих ворогів, союзники та ризик, що його законтрять наступним піком.</p></div>
+  <div><h3>Чому це не вирок</h3><p>Статистика не знає твоєї гри. Познач зіркою бійців, на яких граєш найкраще: вони отримають +2. Рідкісним бійцям силу занижено, бо їх беруть переважно мейнери. Штраф за однакові класи — правило з практики, а не зі статистики.</p></div>
+  <div><h3>Звідки дані</h3><p id="src"></p><p>Матеріал неофіційний і не схвалений Supercell. Див. <a href="https://supercell.com/en/fan-content-policy/">Fan Content Policy</a>.</p></div>
+</div></footer>
+<script src="data.js"></script>
+<script src="icons.js"></script>
+<script src="engine.js"></script>
+<script>
+{
+const E = Engine, D = E.D, $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const ART = {};
+for (const [id, b64] of Object.entries(window.DRAFT_ICONS ?? {})) {
+  const raw = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  ART[id] = URL.createObjectURL(new Blob([raw], { type: raw[0] === 0x89 ? 'image/png' : 'image/webp' }));
+}
+const RANKS = { legendary: 'Легендарний', masters: 'Майстер', pro: 'Про' };
+const MODES = { gemGrab: 'Захоплення кристалів', brawlBall: 'Броубол', heist: 'Пограбування', bounty: 'Нагорода за голову', hotZone: 'Гаряча зона', knockout: 'Нокаут' };
+const modeName = k => MODES[k] ?? D.maps.find(m => m.mode === k)?.label ?? k;
+const day = x => new Date(x).toLocaleDateString('uk', { day: 'numeric', month: 'long' });
+const CLS = { 'Damage Dealer': 'Шкода', Tank: 'Танк', Marksman: 'Стрілець', Artillery: 'Метальник', Controller: 'Контроль', Assassin: 'Вбивця', Support: 'Підтримка' };
+const KEY = 'bs-draft-v1';
+const blank = () => ({ bans: Array(6).fill(null), A: [null, null, null], E: [null, null, null], bansDone: false, focus: null });
+let prefs = { rank: 'legendary', first: 'us', team: false, map: D.maps[0].slug, marks: {}, sort: 'az' };
+try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
+if (!E.mapBy.has(prefs.map)) prefs.map = D.maps[0].slug;
+if (!RANKS[prefs.rank]) prefs.rank = 'legendary';
+let waiting = false;   // нові дані вже є, але драфт ще триває
+let d = blank(), past = [], cls = '', all = false, pickMap = true;
+
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} };
+const state = () => ({ ...prefs, team: prefs.team && prefs.rank === 'legendary', ...d });
+const name = id => E.byId.get(id).name;
+const face = (id, c = 'face') => {
+  const b = E.byId.get(id);
+  return ART[id] ? `<img class="${c}" src="${ART[id]}" alt="">` : `<span class="${c}">${esc(b.name[0])}</span>`;
+};
+const num = x => { const v = Math.abs(x) < 0.05 ? 0 : x; return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ','); };
+const pct = x => String(x).replace('.', ',') + ' %';
+const names = xs => xs.map(p => esc(name(p[0]))).join(', ');
+const battles = n => n.toLocaleString('uk') + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'бій' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'бої' : 'боїв');
+
+function change(fn) { past.push(JSON.stringify(d)); if (past.length > 60) past.shift(); fn(); render(); }
+function put(id) {
+  const s = state(), t = E.turn(s);
+  if (!t || E.gone(s).has(id)) return;
+  change(() => { d[t.side][t.i] = id; d.focus = null; if (d.A.some(Boolean) || d.E.some(Boolean)) d.bansDone = true; pickMap = false; });
+  $('q').value = ''; all = false; grid();
+}
+function reset() {
+  if (waiting) { location.reload(); return; }
+  change(() => { d = blank(); }); pickMap = true; all = false; $('q').value = ''; render();
+}
+function undo() { if (past.length) { d = JSON.parse(past.pop()); render(); } }
+
+const seg = (el, items, on, off = {}) => $(el).innerHTML = items.map(([v, t]) => `<button data-v="${v}" aria-pressed="${v === on}"${off[v] ? ` disabled title="${off[v]}"` : ''}>${t}</button>`).join('');
+
+function reason(p) {
+  const s = [];
+  if (p.good.length) s.push(`<span class="p">Сильний проти ${names(p.good)}.</span>`);
+  if (p.bad.length) s.push(`<span class="m">Слабкий проти ${names(p.bad)}.</span>`);
+  if (p.pals.length) s.push(`<span class="p">Пасує до ${names(p.pals)}.</span>`);
+  s.push(p.t.n >= 30 ? `На карті ${pct(p.t.wr)} перемог, ${battles(p.t.n)}.` : 'На цій карті майже не грають, оцінка за режимом.');
+  if (p.part.shape < -0.02) s.push('<span class="m">Такий клас у команді вже є.</span>');
+  if (p.part.risk < -0.04 && p.counters.length) s.push(`<span class="m">Незручні, якщо візьмуть: ${names(p.counters)}.</span>`);
+  if (p.t.n >= 30 && p.t.use < 0.6) s.push('Рідкісний пік.');
+  return s.join(' ');
+}
+const STAR = '<svg viewBox="0 0 24 24"><path d="m12 3 2.8 5.8 6.2.8-4.600 4.300 1.200 6.200L12 17l-5.600 3.100 1.200-6.200L3 9.600l6.200-.8z"/></svg>';
+const row = (id, text, big, small, can, i) => `<div class="rec${i ? '' : ' first'}"><button data-put="${id}"${can ? '' : ' disabled'}>${face(id)}<span><h3>${esc(name(id))}<small>${CLS[E.byId.get(id).cls] ?? ''}</small></h3><p>${text}</p></span><span class="big">${big}<small>${small}</small></span></button>`
+  + `<button class="star" data-star="${id}" aria-pressed="${prefs.marks[id] === 1}" title="Граю на ньому найкраще" aria-label="${esc(name(id))}: граю найкраще">${STAR}</button></div>`;
+
+function recs() {
+  const s = state(), t = E.turn(s), n = all ? 24 : 8;
+  const more = `<button class="plain more" id="more">${all ? 'Згорнути' : 'Показати ще'}</button>`;
+  let h = '';
+  if (t?.side === 'bans') {
+    const list = E.bans(s), plan = E.picks(s).slice(0, 5);
+    h = `<div class="head"><h2>Кого банити</h2><span>${s.first === 'us' ? 'Ми обираємо першими' : 'Вони обирають першими'}</span></div>`
+      + list.slice(0, n).map((b, i) => row(b.id,
+        `На карті ${pct(b.t.wr)} перемог. Без бану буде у ворога приблизно в ${Math.round(b.seen * 100)} % боїв.${b.t.ban >= 40 ? ' Його часто банять і без тебе.' : ''}`,
+        pct(b.t.ban), 'банять', true, i)).join('') + more
+      + `<div class="sets"><h2>Найкращі перші піки, якщо їх не забанять</h2>${plan.map(p => `<div class="set">${face(p.id)}<span>${esc(name(p.id))}</span><b class="p">${num(E.pts(p.total))}</b></div>`).join('')}</div>`;
+  } else if (E.filled(d.A).length === 3) {
+    h = `<div class="head"><h2>${E.filled(d.E).length < 3 ? 'Наша трійка готова' : 'План на бій'}</h2><span>хто з ким має битися</span></div>` + d.A.map(a => {
+      const m = E.filled(d.E).map(e => [e, E.vs(a, e)]).sort((x, y) => y[1] - x[1]);
+      const g = m.filter(x => x[1] >= 0.04), b = m.filter(x => x[1] <= -0.04).reverse();
+      return `<div class="set">${face(a)}<span><b>${esc(name(a))}</b><br>${g.length ? `<span class="p">Шукай ${names(g)}.</span> ` : ''}${b.length ? `<span class="m">Уникай ${names(b)}.</span>` : ''}${!g.length && !b.length ? 'Рівні матчапи.' : ''}</span></div>`;
+    }).join('');
+  } else {
+    const list = E.picks(s), can = t?.side === 'A', run = E.run(s);
+    h = `<div class="head"><h2>${can ? (run === 2 ? 'Кого брати: два піки поспіль' : 'Кого брати') : 'Наш наступний пік'}</h2><span>${can ? 'клік додає бійця' : 'спершу внеси пік суперника'}</span></div>`;
+    if (s.team && can && run === 2) h += `<div class="sets" style="margin:0 0 20px"><h2>Найкращі пари</h2>${E.duos(s, list).slice(0, 5).map(p => `<div class="set">${p.ids.map(i => face(i)).join('')}<span>${p.ids.map(i => esc(name(i))).join(' + ')}${p.syn > 0.02 ? ' <span class="p">добре грають разом</span>' : ''}</span><b class="p">${num(E.pts(p.total))}</b></div>`).join('')}</div>`;
+    h += list.slice(0, n).map((p, i) => row(p.id, reason(p), `<span class="${p.total < 0 ? 'm' : 'p'}">${num(E.pts(p.total))}</span>`, `карта ${num(E.pts(p.part.map))}`, can, i)).join('') + more;
+    const tr = E.trios(s).slice(0, 3);
+    if (tr.length) h += `<div class="sets"><h2>Трійки, що найчастіше виграють тут</h2>${tr.map(([ids, wr, g]) => `<div class="set">${ids.map(i => face(i)).join('')}<span>${ids.map(i => esc(name(i))).join(', ')}</span><span style="flex:none">${battles(g)}</span><b>${pct(wr)}</b></div>`).join('')}</div>`;
+  }
+  $('recs').innerHTML = h;
+}
+
+function slot(side, i, s, t) {
+  const id = d[side][i], on = t?.side === side && t.i === i, no = side === 'bans' ? '' : E.slotNumber(s, side, i);
+  const label = side === 'bans' ? `Бан ${i + 1}` : `Пік ${no}`;
+  return `<button class="slot${on ? ' on' : ''}${id ? ' full' : ''}" data-slot="${side}${i}" aria-label="${label}: ${id ? esc(name(id)) + ', прибрати' : 'порожньо'}" title="${id ? esc(name(id)) + ' — прибрати' : label}">`
+    + (id ? face(id, '') : side === 'bans' ? '' : '<b>?</b>') + (side === 'bans' ? '' : `<i>${no}</i>${id ? `<em>${esc(name(id))}</em>` : ''}`) + '</button>';
+}
+
+function board() {
+  const s = state(), t = E.turn(s), nb = E.filled(d.bans).length;
+  for (const x of ['A', 'E']) {
+    $('slots' + x).innerHTML = [0, 1, 2].map(i => slot(x, i, s, t)).join('');
+    $('order' + x).textContent = (s.first === 'us') === (x === 'A') ? 'перший пік' : 'останній пік';
+  }
+  const w = E.edge(s), gap = Math.abs(w - 0.5), whose = w > 0.5 ? 'нас' : 'них';
+  const say = gap < 0.025 ? 'Поки що рівно' : `Драфт ${gap < 0.08 ? 'трохи' : gap < 0.16 ? 'помітно' : 'значно'} кращий у ${whose}`;
+  const both = E.filled(d.A).length && E.filled(d.E).length;
+  const msg = !t ? 'Драфт завершено' : t.side === 'bans' ? `Бан ${t.i + 1} з 6` : t.side === 'A' ? (E.run(s) === 2 ? 'Наш хід: два піки' : 'Наш хід') : 'Хід суперника';
+  $('mid').innerHTML = `<strong>${msg}</strong><div class="bans">${[0, 1, 2, 3, 4, 5].map(i => slot('bans', i, s, t)).join('')}</div>`
+    + (!d.bansDone && nb < 6 && t?.side === 'bans' ? '<button class="go" id="skip">До піків</button>' : '')
+    + (both ? `<div><div class="edge"><span style="width:${Math.round(w * 100)}%"></span></div><div class="say">${say}</div></div>` : '')
+    + (!t ? '<button class="go" id="again">Новий драфт</button>' : '');
+  document.body.dataset.side = t?.side ?? '';
+  $('target').textContent = !t ? 'Усі бійці' : t.side === 'bans' ? 'Внести бан' : t.side === 'A' ? 'Внести наш пік' : 'Внести пік суперника';
+}
+
+function grid() {
+  const s = state(), out = E.gone(s), q = $('q').value, t = E.turn(s);
+  let ids = E.find(q).filter(i => !cls || E.byId.get(i).cls === cls);
+  if (!q && prefs.sort === 'top') ids.sort((a, b) => E.stat(s, b).s - E.stat(s, a).s);
+  const hit = q ? ids.find(i => !out.has(i)) : null;
+  $('grid').innerHTML = ids.map(i => {
+    const x = E.stat(s, i);
+    return `<button class="cell${i === hit ? ' hit' : ''}" data-put="${i}"${out.has(i) || !t ? ' disabled' : ''} title="${esc(name(i))}: ${x.known && x.n ? pct(x.wr) + ' на карті' : 'немає рангової статистики'}">${face(i)}<span>${esc(name(i))}</span></button>`;
+  }).join('') || '<p class="empty">Такого бійця немає.</p>';
+}
+
+function render() {
+  const s = state(), m = E.mapBy.get(prefs.map), low = prefs.rank === 'legendary';
+  seg('rank', Object.entries(RANKS), prefs.rank);
+  seg('first', [['us', 'Ми перші'], ['them', 'Вони перші']], prefs.first);
+  seg('team', [['solo', 'Сам'], ['team', 'Командою']], s.team ? 'team' : 'solo', low ? {} : { team: 'Від Майстра I грають без готової команди' });
+  const patchAge = D.meta.patch ? (Date.now() - new Date(D.meta.patch)) / 864e5 : 999;
+  const age = Math.floor((Date.now() - new Date(D.meta.updated)) / 864e5);
+  $('note').innerHTML = (age > 10 ? `<span class="old">Дані мають ${age} дн. і могли застаріти.</span> ` : '')
+    + (waiting ? 'Свіжу статистику завантажено, вона з\'явиться в новому драфті. ' : '')
+    + (patchAge < 14 ? `Баланс змінили ${day(D.meta.patch)}: оцінки змінених бійців ще вирівнюються. ` : '')
+    + (D.meta.complete === false ? 'BrawlZone не відповів, тож частина банів узята з попередніх даних. ' : '')
+    + (low ? '' : 'Від Майстра I команди заборонені, тож поради лише для гри наодинці.')
+    + (prefs.rank === 'pro' ? ' Окремої статистики для Про немає, тому тут спільні дані Майстра і Про.' : '');
+  $('mapname').textContent = m.name;
+  $('mapmode').textContent = modeName(m.mode);
+  $('remap').textContent = pickMap ? 'Сховати карти' : 'Змінити карту';
+  $('maps').innerHTML = pickMap ? `<div class="maps">${[...new Set([...Object.keys(MODES), ...D.maps.map(x => x.mode)])].filter(k => D.maps.some(x => x.mode === k)).map(k => `<div><h3>${esc(modeName(k))}</h3>${D.maps.filter(x => x.mode === k).sort((a, b) => a.name < b.name ? -1 : 1).map(x => `<button data-map="${x.slug}" aria-pressed="${x === m}">${esc(x.name)}</button>`).join('')}</div>`).join('')}</div>` : '';
+  $('undo').disabled = !past.length;
+  $('sort').value = prefs.sort;
+  $('cls').innerHTML = [['', 'Усі'], ...Object.entries(CLS)].map(([k, v]) => `<button data-cls="${k}" aria-pressed="${k === cls}">${v}</button>`).join('');
+  board(); recs(); grid();
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const x = b.dataset, box = b.parentElement.id;
+  if (x.put) put(+x.put);
+  else if (x.star) { prefs.marks[x.star] = prefs.marks[x.star] === 1 ? 0 : 1; save(); recs(); }
+  else if (x.slot) {
+    const side = x.slot.slice(0, -1), i = +x.slot.slice(-1);
+    change(() => { d[side][i] = null; d.focus = { side, i }; });
+    $('q').focus({ preventScroll: true });
+  }
+  else if (x.map) { prefs.map = x.map; save(); render(); }
+  else if ('cls' in x) { cls = x.cls; render(); }
+  else if (box === 'rank') { prefs.rank = x.v; save(); render(); }
+  else if (box === 'first') { prefs.first = x.v; save(); render(); }
+  else if (box === 'team') { prefs.team = x.v === 'team'; save(); render(); }
+  else if (b.id === 'skip') change(() => { d.bansDone = true; d.focus = null; pickMap = false; });
+  else if (b.id === 'remap') { pickMap = !pickMap; render(); }
+  else if (b.id === 'more') { all = !all; recs(); }
+  else if (b.id === 'undo') undo();
+  else if (b.id === 'reset' || b.id === 'again') reset();
+});
+$('q').addEventListener('input', grid);
+$('sort').addEventListener('change', e => { prefs.sort = e.target.value; save(); grid(); });
+document.addEventListener('keydown', e => {
+  const q = $('q'), typing = document.activeElement === q;
+  if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ' && !(typing && q.value)) { e.preventDefault(); undo(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (typing && e.key === 'Enter') { const c = document.querySelector('.cell.hit'); if (c) put(+c.dataset.put); }
+  else if (typing && e.key === 'Escape') { q.value = ''; grid(); }
+  else if (!typing && /^[\p{L}\d]$/u.test(e.key) && document.activeElement?.tagName !== 'SELECT') q.focus({ preventScroll: true });
+});
+$('src').innerHTML = `Рангові бої з ${day(D.meta.from)} до ${day(D.meta.updated)}: ${(D.meta.battles.legendary / 1e6).toFixed(2).replace('.', ',')} млн від Легендарного, з них ${Math.round(D.meta.battles.masters / 1e3)} тис. від Майстра. Джерела: <a href="https://seemeta.com/en/brawl-stars/tier-list">SeeMeta</a> і <a href="https://brawlzone.net/ranked">BrawlZone</a>.`;
+
+// Вкладку можуть тримати відкритою днями: щогодини, коли до неї повертаються, перевіряємо, чи не вийшли нові дані.
+const version = () => fetch('data.js', { method: 'HEAD', cache: 'no-cache' })
+  .then(r => r.ok ? r.headers.get('etag') ?? r.headers.get('last-modified') : null).catch(() => null);
+if (location.protocol.startsWith('http') && !window.claude) {
+  let tag = null, checked = Date.now();
+  version().then(v => tag = v);
+  const look = async () => {
+    if (document.hidden || waiting || Date.now() - checked < 36e5) return;
+    checked = Date.now();
+    const v = await version();
+    if (!v || v === (tag ??= v)) return;
+    await fetch('data.js', { cache: 'reload' }).catch(() => {});
+    if ([...d.bans, ...d.A, ...d.E].some(Boolean)) { waiting = true; render(); } else location.reload();
+  };
+  addEventListener('focus', look);
+  document.addEventListener('visibilitychange', look);
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ d, past, pickMap }));
+const start = x => { if (x?.d) { d = x.d; past = x.past ?? []; pickMap = x.pickMap ?? true; } render(); };
+hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+</script>
+</body>
+</html>
