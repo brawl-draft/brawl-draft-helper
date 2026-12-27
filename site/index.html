@@ -38,13 +38,22 @@ h2{font-size:22px;font-weight:900;line-height:1.15;margin:0}
 .note:empty{display:none}
 .old{color:var(--minus);font-weight:500}
 
-.maps{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;padding-bottom:16px}
-.maps h3{font-size:14px;font-weight:700;margin:0 0 6px}
-.maps button{display:block;width:100%;text-align:left;min-height:36px;padding:4px 10px;margin-bottom:4px;border-radius:8px;background:var(--panel);font-size:14px;line-height:1.2}
-.maps button:hover{background:var(--line)}
-.maps button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.modes{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding-bottom:18px}
+.modes button{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 12px;border-radius:12px;background:var(--panel);font-size:15px;font-weight:700;line-height:1.2;text-align:left}
+.modes button:hover{background:var(--line)}
+.modes button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.modes img{width:36px;height:36px;object-fit:contain;flex:none}
+.maps{--h:min(54vh,430px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 14px;max-width:calc(var(--h)*2.63 + 42px);padding-bottom:24px}
+.map{font-size:16px;font-weight:700;line-height:1.2;text-align:left}
+.map span{display:block;aspect-ratio:690/1050;border-radius:12px;overflow:hidden;background:var(--panel);margin-bottom:7px}
+.map img{display:block;width:100%;height:100%;object-fit:cover}
+.map:hover span{box-shadow:0 0 0 4px var(--go)}
+.map[aria-pressed=true] span{box-shadow:0 0 0 4px var(--ink)}
+[data-fresh] .board,[data-fresh] .work{display:none}
 .now{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-bottom:14px}.push{margin-left:auto}
 .now b{font-size:20px;font-weight:900}
+.now img{width:42px;height:64px;object-fit:cover;border-radius:7px}
+[hidden]{display:none!important}
 
 .board{display:grid;grid-template-columns:1fr minmax(210px,250px) 1fr;color:#fff;background:linear-gradient(90deg,var(--us) 50%,var(--them) 50%)}
 .team{padding:16px 20px 18px;max-width:495px;width:100%}
@@ -116,11 +125,13 @@ footer .wrap{padding-block:22px;display:grid;grid-template-columns:repeat(3,1fr)
 footer h3{margin:0 0 4px;font-size:15px}footer p{margin:0 0 6px}footer a{color:inherit}
 kbd{font:500 13px Rubik,sans-serif;background:var(--bg);border-radius:5px;padding:1px 6px}
 
-@media(max-width:1000px){.maps{grid-template-columns:repeat(3,1fr)}footer .wrap{grid-template-columns:1fr}
+@media(max-width:1000px){.modes{grid-template-columns:repeat(3,1fr)}footer .wrap{grid-template-columns:1fr}
   .board{grid-template-columns:1fr 1fr}.mid{grid-column:1/-1;order:-1}.team{max-width:none;padding:14px 16px}
   .slot em{font-size:13px;padding:3px 2px}}
 @media(max-width:860px){.work{grid-template-columns:minmax(0,1fr)}[data-side=E] .work>:last-child{order:-1}}
-@media(max-width:560px){.maps{grid-template-columns:repeat(2,1fr)}.team{padding:12px 10px}.slots{gap:6px}.team h2{font-size:16px}.team h2 span{display:none}
+@media(max-width:560px){.maps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .modes{gap:8px}.modes button{flex-direction:column;justify-content:center;text-align:center;gap:5px;padding:9px 4px;font-size:13px}
+  .team{padding:12px 10px}.slots{gap:6px}.team h2{font-size:16px}.team h2 span{display:none}
   .slot i{left:3px;top:2px;padding:0 5px}.first .face{width:60px;height:60px}.first>button:first-child{grid-template-columns:60px minmax(0,1fr) auto}}
 </style>
 </head>
@@ -133,9 +144,9 @@ kbd{font:500 13px Rubik,sans-serif;background:var(--bg);border-radius:5px;paddin
     <div class="seg" id="team" role="group" aria-label="З ким граєш"></div>
   </header>
   <p class="note" id="note"></p>
-  <div class="now"><b id="mapname"></b><span id="mapmode"></span><button class="plain" id="remap"></button>
-    <button class="plain push" id="undo">Скасувати</button><button class="plain" id="reset">Новий драфт</button></div>
-  <section id="maps" aria-label="Карта"></section>
+  <div class="now"><img id="thumb" alt="" width="42" height="64" hidden><b id="mapname"></b><span id="mapmode"></span><button class="plain" id="remap"></button>
+    <span class="push"><button class="plain" id="undo">Скасувати</button> <button class="plain" id="reset">Новий драфт</button></span></div>
+  <section id="maps" aria-label="Вибір режиму й карти"></section>
 </div>
 <section class="board" aria-label="Драфт">
   <div class="team A"><h2>Ми<span id="orderA"></span></h2><div class="slots" id="slotsA"></div></div>
@@ -183,7 +194,8 @@ try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
 if (!E.mapBy.has(prefs.map)) prefs.map = D.maps[0].slug;
 if (!RANKS[prefs.rank]) prefs.rank = 'legendary';
 let waiting = false;   // нові дані вже є, але драфт ще триває
-let d = blank(), past = [], cls = '', all = false, pickMap = true;
+let d = blank(), past = [], cls = '', all = false;
+let fresh = true, picker = true, mode = null;   // fresh: для цього драфту карту ще не обрано; mode: розкрита гілка
 
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} };
 const state = () => ({ ...prefs, team: prefs.team && prefs.rank === 'legendary', ...d });
@@ -197,18 +209,33 @@ const pct = x => String(x).replace('.', ',') + ' %';
 const names = xs => xs.map(p => esc(name(p[0]))).join(', ');
 const battles = n => n.toLocaleString('uk') + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'бій' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'бої' : 'боїв');
 
-function change(fn) { past.push(JSON.stringify(d)); if (past.length > 60) past.shift(); fn(); render(); }
+function change(fn) { past.push(JSON.stringify([d, prefs.map, fresh])); if (past.length > 60) past.shift(); fn(); render(); }
 function put(id) {
   const s = state(), t = E.turn(s);
   if (!t || E.gone(s).has(id)) return;
-  change(() => { d[t.side][t.i] = id; d.focus = null; if (d.A.some(Boolean) || d.E.some(Boolean)) d.bansDone = true; pickMap = false; });
+  change(() => { d[t.side][t.i] = id; d.focus = null; if (d.A.some(Boolean) || d.E.some(Boolean)) d.bansDone = true; picker = false; });
   $('q').value = ''; all = false; grid();
 }
 function reset() {
   if (waiting) { location.reload(); return; }
-  change(() => { d = blank(); }); pickMap = true; all = false; $('q').value = ''; render();
+  all = false; $('q').value = '';
+  change(() => { d = blank(); fresh = picker = true; mode = null; });
+  scrollTo(0, 0);
 }
-function undo() { if (past.length) { d = JSON.parse(past.pop()); render(); } }
+function undo() {
+  if (!past.length) return;
+  [d, prefs.map, fresh] = JSON.parse(past.pop());
+  picker = fresh; mode = null; save(); render();
+}
+
+const pic = (dir, file, w, h) => `<img src="${dir}/${esc(file)}.png" alt="" width="${w}" height="${h}">`;
+function branch() {
+  if (!picker) return '';
+  const kinds = [...new Set([...Object.keys(MODES), ...D.maps.map(x => x.mode)])].filter(k => D.maps.some(x => x.mode === k));
+  const list = D.maps.filter(x => x.mode === mode).sort((a, b) => a.name < b.name ? -1 : 1);
+  return `<div class="modes" role="group" aria-label="Режим">${kinds.map(k => `<button data-mode="${esc(k)}" aria-pressed="${k === mode}">${D.maps.some(x => x.mode === k && x.icon) ? pic('modes', k, 36, 36) : ''}${esc(modeName(k))}</button>`).join('')}</div>`
+    + (list.length ? `<div class="maps" role="group" aria-label="Карта">${list.map(x => `<button class="map" data-map="${esc(x.slug)}" aria-pressed="${!fresh && x.slug === prefs.map}"><span>${x.img ? pic('maps', x.slug, 690, 1050) : ''}</span>${esc(x.name)}</button>`).join('')}</div>` : '');
+}
 
 const seg = (el, items, on, off = {}) => $(el).innerHTML = items.map(([v, t]) => `<button data-v="${v}" aria-pressed="${v === on}"${off[v] ? ` disabled title="${off[v]}"` : ''}>${t}</button>`).join('');
 
@@ -304,11 +331,16 @@ function render() {
     + (D.meta.complete === false ? 'BrawlZone не відповів, тож частина банів узята з попередніх даних. ' : '')
     + (low ? '' : 'Від Майстра I команди заборонені, тож поради лише для гри наодинці.')
     + (prefs.rank === 'pro' ? ' Окремої статистики для Про немає, тому тут спільні дані Майстра і Про.' : '');
-  $('mapname').textContent = m.name;
-  $('mapmode').textContent = modeName(m.mode);
-  $('remap').textContent = pickMap ? 'Сховати карти' : 'Змінити карту';
-  $('maps').innerHTML = pickMap ? `<div class="maps">${[...new Set([...Object.keys(MODES), ...D.maps.map(x => x.mode)])].filter(k => D.maps.some(x => x.mode === k)).map(k => `<div><h3>${esc(modeName(k))}</h3>${D.maps.filter(x => x.mode === k).sort((a, b) => a.name < b.name ? -1 : 1).map(x => `<button data-map="${x.slug}" aria-pressed="${x === m}">${esc(x.name)}</button>`).join('')}</div>`).join('')}</div>` : '';
+  document.body.toggleAttribute('data-fresh', fresh);
+  $('mapname').textContent = !fresh ? m.name : mode ? 'Обери карту' : 'Обери режим';
+  $('mapmode').textContent = fresh ? '' : modeName(m.mode);
+  $('thumb').hidden = fresh || !m.img;
+  if (m.img && !fresh) $('thumb').src = `maps/${m.slug}.png`;
+  $('remap').hidden = $('reset').hidden = fresh;
+  $('remap').textContent = picker ? 'Сховати карти' : 'Змінити карту';
+  $('maps').innerHTML = branch();
   $('undo').disabled = !past.length;
+  $('undo').hidden = fresh && !past.length;
   $('sort').value = prefs.sort;
   $('cls').innerHTML = [['', 'Усі'], ...Object.entries(CLS)].map(([k, v]) => `<button data-cls="${k}" aria-pressed="${k === cls}">${v}</button>`).join('');
   board(); recs(); grid();
@@ -324,17 +356,22 @@ document.addEventListener('click', e => {
     change(() => { d[side][i] = null; d.focus = { side, i }; });
     $('q').focus({ preventScroll: true });
   }
-  else if (x.map) { prefs.map = x.map; save(); render(); }
+  else if (x.mode) {
+    mode = x.mode; render();
+    if (!e.detail) document.querySelector('.map')?.focus();   // з клавіатури одразу ведемо до карт
+  }
+  else if (x.map) { prefs.map = x.map; fresh = picker = false; save(); render(); scrollTo(0, 0); }
   else if ('cls' in x) { cls = x.cls; render(); }
   else if (box === 'rank') { prefs.rank = x.v; save(); render(); }
   else if (box === 'first') { prefs.first = x.v; save(); render(); }
   else if (box === 'team') { prefs.team = x.v === 'team'; save(); render(); }
-  else if (b.id === 'skip') change(() => { d.bansDone = true; d.focus = null; pickMap = false; });
-  else if (b.id === 'remap') { pickMap = !pickMap; render(); }
+  else if (b.id === 'skip') change(() => { d.bansDone = true; d.focus = null; picker = false; });
+  else if (b.id === 'remap') { picker = !picker; mode = E.mapBy.get(prefs.map).mode; render(); }
   else if (b.id === 'more') { all = !all; recs(); }
   else if (b.id === 'undo') undo();
   else if (b.id === 'reset' || b.id === 'again') reset();
 });
+document.addEventListener('error', e => { if (e.target.matches?.('.map img,.modes img,#thumb')) e.target.id ? e.target.hidden = true : e.target.remove(); }, true);
 $('q').addEventListener('input', grid);
 $('sort').addEventListener('change', e => { prefs.sort = e.target.value; save(); grid(); });
 document.addEventListener('keydown', e => {
@@ -345,7 +382,7 @@ document.addEventListener('keydown', e => {
   else if (typing && e.key === 'Escape') { q.value = ''; grid(); }
   else if (!typing && /^[\p{L}\d]$/u.test(e.key) && document.activeElement?.tagName !== 'SELECT') q.focus({ preventScroll: true });
 });
-$('src').innerHTML = `Рангові бої з ${day(D.meta.from)} до ${day(D.meta.updated)}: ${(D.meta.battles.legendary / 1e6).toFixed(2).replace('.', ',')} млн від Легендарного, з них ${Math.round(D.meta.battles.masters / 1e3)} тис. від Майстра. Джерела: <a href="https://seemeta.com/en/brawl-stars/tier-list">SeeMeta</a> і <a href="https://brawlzone.net/ranked">BrawlZone</a>.`;
+$('src').innerHTML = `Рангові бої з ${day(D.meta.from)} до ${day(D.meta.updated)}: ${(D.meta.battles.legendary / 1e6).toFixed(2).replace('.', ',')} млн від Легендарного, з них ${Math.round(D.meta.battles.masters / 1e3)} тис. від Майстра. Джерела: <a href="https://seemeta.com/en/brawl-stars/tier-list">SeeMeta</a> і <a href="https://brawlzone.net/ranked">BrawlZone</a>, зображення карт: <a href="https://brawlify.com/maps">Brawlify</a>.`;
 
 // Вкладку можуть тримати відкритою днями: щогодини, коли до неї повертаються, перевіряємо, чи не вийшли нові дані.
 const version = () => fetch('data.js', { method: 'HEAD', cache: 'no-cache' })
@@ -359,14 +396,14 @@ if (location.protocol.startsWith('http') && !window.claude) {
     const v = await version();
     if (!v || v === (tag ??= v)) return;
     await fetch('data.js', { cache: 'reload' }).catch(() => {});
-    if ([...d.bans, ...d.A, ...d.E].some(Boolean)) { waiting = true; render(); } else location.reload();
+    if (!fresh) { waiting = true; render(); } else location.reload();
   };
   addEventListener('focus', look);
   document.addEventListener('visibilitychange', look);
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ d, past, pickMap }));
-const start = x => { if (x?.d) { d = x.d; past = x.past ?? []; pickMap = x.pickMap ?? true; } render(); };
+hot?.snapshot?.(() => ({ d, past, fresh }));
+const start = x => { if (x?.d) { d = x.d; past = x.past ?? []; picker = fresh = x.fresh ?? true; } render(); };
 hot?.ready ? hot.ready(start) : start(hot?.data);
 }
 </script>
