@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Оновлює site/data.js та site/icons.js для драфт-помічника.
+"""Оновлює site/data.js, site/icons.js і зображення карт для драфт-помічника.
 
 GitHub запускає цей файл щодня (.github/workflows/site.yml). Вручну:  python3 update.py
 
@@ -10,6 +10,7 @@ SeeMeta або дані виглядають биті, старі файли л�
   SeeMeta    — вінрейт кожного бійця на кожній карті (Легендарний+ і Майстер+),
                матчапи, союзники, трійки. Вікно 30 днів.
   BrawlZone  — вінрейт і частота банів за рангом та режимом. Вікно 7 днів.
+  Brawlify   — зображення карт і значки режимів.
 """
 import base64, json, math, os, re, subprocess, sys, time
 from datetime import date
@@ -20,6 +21,7 @@ SITE = Path(__file__).resolve().parent / "site"
 UA = "brawl-draft-helper/1.0"
 SM = "https://seemeta.com/data/brawl-stars-"
 BZ = "https://brawlzone.net"
+BF = "https://api.brawlapi.com/v1/maps"
 RANKS = {"legendary": "legendary_plus", "masters": "masters_plus"}
 
 
@@ -40,6 +42,36 @@ def portrait(url):
     except RuntimeError:
         return None
     return raw if raw[:4] in (b"RIFF", b"\x89PNG") else None
+
+
+def pictures(maps):
+    """Докачує зображення карт і значки режимів, яких ще немає. Без них сайт теж працює."""
+    plain = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
+    safe = [m for m in maps if re.fullmatch(r"[a-z0-9-]+", m["slug"]) and re.fullmatch(r"[A-Za-z0-9]+", m["mode"])]
+    file = lambda m: SITE / "maps" / f'{m["slug"]}.png'
+    icon = lambda m: SITE / "modes" / f'{m["mode"]}.png'
+    if any(not f(m).exists() for m in safe for f in (file, icon)):
+        try:
+            catalog = json.loads(get(BF, tries=2))["list"]
+            jobs = {}
+            for m in safe:
+                found = [x for x in catalog if plain(x["name"]) == plain(m["name"]) and plain(x["gameMode"]["name"]) == plain(m["mode"])]
+                # Та сама карта буває ще в подієвому оформленні: звичайна версія має найменший номер.
+                found.sort(key=lambda x: (x["disabled"], x["id"]))
+                if found:
+                    jobs[file(m)] = found[0]["imageUrl"]
+                    jobs[icon(m)] = found[0]["gameMode"]["imageUrl"]
+            jobs = {p: u for p, u in jobs.items() if not p.exists() and u.startswith("https://cdn.brawlify.com/")}
+            print(f"Завантажую зображення карт і режимів: {len(jobs)}")
+            with ThreadPoolExecutor(6) as ex:
+                for path, raw in zip(jobs, ex.map(portrait, jobs.values())):
+                    if raw and len(raw) < 1_000_000:
+                        path.parent.mkdir(exist_ok=True)
+                        path.write_bytes(raw)
+        except (RuntimeError, ValueError, KeyError, TypeError, AttributeError) as e:
+            print(f"Зображення карт: {type(e).__name__}: {e}")
+    for m in safe:
+        m["img"], m["icon"] = file(m).exists(), icon(m).exists()
 
 
 def flight(page):
@@ -251,6 +283,7 @@ def main():
     meta = {"updated": legend["dataTo"], "from": legend["dataFrom"],
             "battles": {r: sm[f"tier-list-{s}"]["rankedBattles"] for r, s in RANKS.items()},
             "patch": patch_day, "patchAge": patch_age, "complete": complete}
+    pictures(maps)
     row = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":"))
     arr = lambda xs: "[\n" + ",\n".join(row(x) for x in xs) + "\n]"
     text = ("window.DRAFT_DATA={\n" + f'"meta":{row(meta)},\n"brawlers":{arr(brawlers)},\n"maps":{arr(maps)},\n'
